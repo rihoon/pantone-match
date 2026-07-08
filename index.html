@@ -80,15 +80,68 @@ header p{color:var(--sub);font-size:14px;margin-top:6px}
 .copy.done{background:var(--ink);color:#fff;border-color:var(--ink)}
 .legend{font-size:11.5px;color:#999;margin-top:14px;line-height:1.7}
 footer{margin-top:34px;font-size:12px;color:#999;border-top:1px solid var(--line);padding-top:16px;line-height:1.8}
+
+/* 모드 탭 */
+.modetabs{display:flex;gap:8px;margin-top:22px}
+.modebtn{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:10px;padding:11px 20px;
+  font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;color:var(--sub)}
+.modebtn:hover{background:#f2f2f2}
+.modebtn.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* 번호로 찾기 */
+.lookupsearch{position:relative;max-width:460px}
+#lookupInput{width:100%;border:1px solid var(--line);border-radius:10px;padding:13px 15px;font-size:16px;
+  font-family:inherit;background:#fff;font-weight:600}
+#lookupInput:focus{outline:2px solid #bbb;outline-offset:-1px}
+.suggest{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);
+  border-radius:10px;max-height:280px;overflow-y:auto;z-index:10;display:none;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.suggest.show{display:block}
+.sugrow{display:flex;align-items:center;gap:10px;padding:9px 13px;cursor:pointer;font-size:14px}
+.sugrow:hover,.sugrow.hl{background:#f4f4f4}
+.sugrow .chip{width:22px;height:22px;border-radius:5px;border:1px solid var(--line);flex:none}
+.sugrow .nm{font-weight:600}
+.sugempty{padding:14px;color:var(--sub);font-size:13px}
+
+.lookupcard{display:flex;gap:22px;margin-top:22px;align-items:flex-start;flex-wrap:wrap}
+.bigswatch{width:150px;height:150px;border-radius:14px;border:1px solid var(--line);flex:none}
+.lookupdata{flex:1;min-width:260px}
+.lookupname{font-size:22px;font-weight:800;letter-spacing:-0.01em;margin-bottom:14px}
+.datagrid{display:flex;flex-direction:column;gap:9px;max-width:420px}
+.datarow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;padding:10px 13px}
+.datarow .dk{width:52px;font-size:12px;font-weight:700;color:var(--sub);flex:none}
+.datarow .dv{flex:1;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.datarow .dnote{font-size:11px;color:#aaa;font-weight:500}
+.minicopy{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font-size:12px;font-weight:700;
+  font-family:inherit;cursor:pointer;color:var(--ink);flex:none}
+.minicopy:hover{background:#f2f2f2}
+.minicopy.done{background:var(--ink);color:#fff;border-color:var(--ink)}
+.lookuphint{color:var(--sub);font-size:14px;padding:30px 0}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>리훈 팬톤 매처</h1>
-    <p>아무 색이나 찍으면 가장 가까운 <strong>PANTONE 별색</strong>을 찾아줍니다 · Solid Coated 3,219색 + Uncoated 2,140색 · 색차 CIEDE2000 기준</p>
+    <p>색 → 가까운 <strong>PANTONE 별색</strong> 찾기, 팬톤 번호 → 색 데이터 조회 · Solid Coated 3,219색 + Uncoated 2,140색 · 색차 CIEDE2000 기준</p>
   </header>
 
+  <div class="modetabs">
+    <button class="modebtn active" data-mode="match">색 → 팬톤 찾기</button>
+    <button class="modebtn" data-mode="lookup">팬톤 번호 → 색 데이터</button>
+  </div>
+
+  <div id="modeLookup" style="display:none;margin-top:24px">
+    <div class="panel">
+      <h2>팬톤 번호로 색 데이터 찾기</h2>
+      <div class="lookupsearch">
+        <input id="lookupInput" placeholder="팬톤 번호 입력 (예: 185 C, 2303 U, Reflex Blue)" spellcheck="false" autocomplete="off">
+        <div class="suggest" id="suggest"></div>
+      </div>
+      <div id="lookupResult"><div class="lookuphint">팬톤 번호를 입력하면 Lab · HEX · RGB · CMYK 값이 나옵니다. 숫자만 쳐도 C·U 후보가 같이 뜹니다.</div></div>
+    </div>
+  </div>
+
+  <div id="modeMatch" style="margin-top:24px">
   <div class="grid">
     <div class="panel">
       <h2>색 입력</h2>
@@ -154,6 +207,7 @@ footer{margin-top:34px;font-size:12px;color:#999;border-top:1px solid var(--line
       </div>
     </div>
   </div>
+  </div><!-- /#modeMatch -->
 
   <div class="panel" style="margin-top:24px">
     <h2>인디자인에 별색으로 적용하는 법</h2>
@@ -361,6 +415,105 @@ canvas.addEventListener("click", e=>{
     r+=d[0]; g+=d[1]; b+=d[2]; n++;
   }
   setColor(r/n, g/n, b/n);
+});
+
+/* ---------- 모드 전환 ---------- */
+document.querySelectorAll(".modebtn").forEach(btn=>btn.addEventListener("click", ()=>{
+  const mode = btn.dataset.mode;
+  document.querySelectorAll(".modebtn").forEach(b=>b.classList.toggle("active", b===btn));
+  $("modeMatch").style.display = mode==="match" ? "block" : "none";
+  $("modeLookup").style.display = mode==="lookup" ? "block" : "none";
+  if(mode==="lookup") $("lookupInput").focus();
+}));
+
+/* ---------- 팬톤 번호로 색 데이터 찾기 ---------- */
+const norm = s => s.toUpperCase().replace(/PANTONE/g,"").replace(/\s+/g,"").trim();
+let sugList = [], sugIdx = -1;
+
+function hexToRgb(h){ return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]; }
+function rgbToCmyk(r,g,b){
+  const rr=r/255, gg=g/255, bb=b/255;
+  const k=1-Math.max(rr,gg,bb);
+  if(k>=1) return [0,0,0,100];
+  return [Math.round((1-rr-k)/(1-k)*100), Math.round((1-gg-k)/(1-k)*100),
+          Math.round((1-bb-k)/(1-k)*100), Math.round(k*100)];
+}
+function searchPantone(q){
+  const nq = norm(q);
+  if(!nq) return [];
+  const starts=[], incl=[];
+  for(const p of PMS){
+    const np = norm(p[0]);
+    if(np===nq) starts.unshift(p);       // 완전일치 최우선
+    else if(np.startsWith(nq)) starts.push(p);
+    else if(np.includes(nq)) incl.push(p);
+  }
+  return starts.concat(incl).slice(0,40);
+}
+function renderSuggest(q){
+  sugList = searchPantone(q); sugIdx = -1;
+  const box = $("suggest");
+  if(!q.trim()){ box.classList.remove("show"); return; }
+  if(!sugList.length){ box.innerHTML='<div class="sugempty">일치하는 팬톤이 없습니다</div>'; box.classList.add("show"); return; }
+  box.innerHTML = sugList.map((p,i)=>`
+    <div class="sugrow" data-i="${i}">
+      <div class="chip" style="background:#${p[4]}"></div>
+      <div class="nm">PANTONE ${p[0]}</div>
+    </div>`).join("");
+  box.classList.add("show");
+  box.querySelectorAll(".sugrow").forEach(row=>{
+    row.addEventListener("mousedown", e=>{ e.preventDefault(); pickPantone(sugList[+row.dataset.i]); });
+  });
+}
+function pickPantone(p){
+  $("lookupInput").value = "PANTONE " + p[0];
+  $("suggest").classList.remove("show");
+  const [r,g,b] = hexToRgb(p[4]);
+  const [c,m,y,k] = rgbToCmyk(r,g,b);
+  $("lookupResult").innerHTML = `
+    <div class="lookupcard">
+      <div class="bigswatch" style="background:#${p[4]}"></div>
+      <div class="lookupdata">
+        <div class="lookupname">PANTONE ${p[0]}</div>
+        <div class="datagrid">
+          <div class="datarow"><span class="dk">Lab</span><span class="dv">${p[1]} / ${p[2]} / ${p[3]}</span>
+            <span class="dnote">인디자인 입력값</span>
+            <button class="minicopy" onclick="miniCopy(this,'${p[1]} ${p[2]} ${p[3]}')">복사</button></div>
+          <div class="datarow"><span class="dk">HEX</span><span class="dv">#${p[4]}</span>
+            <button class="minicopy" onclick="miniCopy(this,'#${p[4]}')">복사</button></div>
+          <div class="datarow"><span class="dk">RGB</span><span class="dv">${r} / ${g} / ${b}</span>
+            <button class="minicopy" onclick="miniCopy(this,'${r}, ${g}, ${b}')">복사</button></div>
+          <div class="datarow"><span class="dk">CMYK</span><span class="dv">${c} / ${m} / ${y} / ${k}</span>
+            <span class="dnote">단순변환·참고용</span></div>
+        </div>
+        <div class="note" style="margin-top:12px">인디자인 별색은 <strong>이름 + Lab값</strong>으로 지정하세요(위 &ldquo;적용하는 법&rdquo; 참고). HEX·RGB는 화면 미리보기, CMYK는 단순변환 참고용입니다.</div>
+        <div style="margin-top:12px"><button class="copy" onclick="copyName(this,'PANTONE ${p[0]}')">이름 복사</button></div>
+      </div>
+    </div>`;
+}
+function miniCopy(btn, text){
+  navigator.clipboard.writeText(text).then(()=>{
+    const old=btn.textContent; btn.textContent="✓"; btn.classList.add("done");
+    setTimeout(()=>{btn.textContent=old; btn.classList.remove("done");}, 1000);
+  });
+}
+$("lookupInput").addEventListener("input", e=>renderSuggest(e.target.value));
+$("lookupInput").addEventListener("focus", e=>{ if(e.target.value.trim()) renderSuggest(e.target.value); });
+$("lookupInput").addEventListener("keydown", e=>{
+  const box=$("suggest");
+  if(!box.classList.contains("show") || !sugList.length) return;
+  if(e.key==="ArrowDown"){ e.preventDefault(); sugIdx=Math.min(sugIdx+1, sugList.length-1); hlSuggest(); }
+  else if(e.key==="ArrowUp"){ e.preventDefault(); sugIdx=Math.max(sugIdx-1, 0); hlSuggest(); }
+  else if(e.key==="Enter"){ e.preventDefault(); pickPantone(sugList[sugIdx>=0?sugIdx:0]); }
+  else if(e.key==="Escape"){ box.classList.remove("show"); }
+});
+function hlSuggest(){
+  const rows=$("suggest").querySelectorAll(".sugrow");
+  rows.forEach((r,i)=>r.classList.toggle("hl", i===sugIdx));
+  if(sugIdx>=0 && rows[sugIdx]) rows[sugIdx].scrollIntoView({block:"nearest"});
+}
+document.addEventListener("click", e=>{
+  if(!e.target.closest(".lookupsearch")) $("suggest").classList.remove("show");
 });
 
 render();
